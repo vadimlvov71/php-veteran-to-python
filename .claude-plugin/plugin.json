@@ -1,0 +1,10 @@
+{
+  "name": "php-veteran-to-python",
+  "description": "Learn Python as an experienced PHP developer: lessons by contrast with PHP, false friends and pitfalls, Laravel/Symfony to Django/FastAPI, Eloquent/Doctrine to Django ORM/SQLAlchemy, code review and interview drills",
+  "version": "0.1.0",
+  "author": { "name": "Vadim Podolyan", "url": "https://github.com/vadimlvov71" },
+  "homepage": "https://github.com/vadimlvov71/php-veteran-to-python",
+  "repository": "https://github.com/vadimlvov71/php-veteran-to-python",
+  "license": "MIT",
+  "keywords": ["php", "python", "laravel", "symfony", "django", "fastapi", "doctrine", "eloquent", "learning", "skill"]
+}

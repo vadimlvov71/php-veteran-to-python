@@ -1,0 +1,12 @@
+{
+  "name": "vadimlvov71",
+  "description": "Claude skills by Vadim Podolyan",
+  "owner": { "name": "Vadim Podolyan", "url": "https://github.com/vadimlvov71" },
+  "plugins": [
+    {
+      "name": "php-veteran-to-python",
+      "source": "./",
+      "description": "Learn Python as an experienced PHP developer: lessons by contrast with PHP, pitfalls, frameworks and ORMs compared"
+    }
+  ]
+}
