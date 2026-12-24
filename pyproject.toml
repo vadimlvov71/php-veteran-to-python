@@ -1,0 +1,15 @@
+[project]
+name = "php-veteran-to-python"
+version = "0.1.0"
+description = "Tests that verify the code and claims in the php-veteran-to-python skill"
+requires-python = ">=3.12"
+dependencies = []
+
+[dependency-groups]
+dev = ["pytest>=8"]
+
+[tool.uv]
+package = false
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

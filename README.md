@@ -1,5 +1,8 @@
 # php-veteran-to-python
 
+[![verify](https://github.com/vadimlvov71/php-veteran-to-python/actions/workflows/verify.yml/badge.svg)](https://github.com/vadimlvov71/php-veteran-to-python/actions/workflows/verify.yml)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+
 **A Claude skill that teaches Python to experienced PHP developers by contrast with what they already know.**
 
 You have shipped PHP for years. You know HTTP, SQL, OOP, testing, queues and production
@@ -28,6 +31,10 @@ See a full [sample lesson](examples/sample-lesson.md).
 | **Code review** | Run your exercise, point out "PHP accent" line by line, log the pitfalls you hit |
 | **Interview drill** | 34 questions, graded one by one, including ones where PHP experience is your advantage |
 | **Progress tracking** | A `PROGRESS.md` in your practice folder: profile, completed topics, mistakes to revisit |
+
+**Every claim is tested.** CI runs each pitfall as a test on Python 3.12 and 3.13, checks the
+contrasting PHP behaviour on PHP 8.3, and syntax-checks every Python and PHP code block in the docs
+([tests/](tests/)).
 
 The skill adapts to you: a Symfony developer gets Doctrine and DI comparisons, a Laravel
 developer gets Eloquent and facades. It replies in the language you write in.
