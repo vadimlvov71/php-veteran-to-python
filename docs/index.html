@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Python for PHP veterans — lessons</title>
+  <meta name="description" content="Python lessons for experienced PHP developers: every topic explained by contrast with PHP, with the pitfalls where PHP habits break.">
+  <link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+<header class="site-header">
+  <div class="inner">
+    <a class="brand" href="index.html">php-veteran-<span>to-python</span></a>
+    <nav>
+      <a href="index.html">Lessons</a>
+      <a href="https://github.com/vadimlvov71/php-veteran-to-python">GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<main>
+  <h1>Python for PHP veterans</h1>
+  <p class="lede">You have shipped PHP for years. These lessons skip what a loop is and go straight to what
+    actually hurts: code that looks like PHP and behaves differently.</p>
+
+  <p>Every lesson follows the same shape: the PHP you would write without thinking, the same code translated
+    literally into Python, the idiomatic Python version, the pitfalls, and an exercise. After the lesson come
+    <strong>deep dives</strong>: the follow-up questions a real learner asked, answered in full.</p>
+
+  <p>The pages are the companion to the
+    <a href="https://github.com/vadimlvov71/php-veteran-to-python">php-veteran-to-python</a> Claude skill,
+    which runs the same lessons interactively and reviews your exercises.</p>
+
+  <h2>Lessons</h2>
+  <ul class="lessons">
+    <li><span class="num">01</span>
+      <span><a href="lesson-01-setup.html">Setup: uv, the REPL, pyproject.toml</a>
+        <span class="contrast">Composer, vendor/, php -a</span></span>
+      <span class="status ready">ready</span></li>
+    <li><span class="num">02</span>
+      <span><a href="lesson-02-types.html">Types, None, truthiness, comparisons</a>
+        <span class="contrast">loose comparisons, "0" is falsy, ===</span></span>
+      <span class="status ready">ready</span></li>
+    <li><span class="num">03</span><span>Strings: f-strings, methods, immutability, str vs bytes
+        <span class="contrast">. concatenation, mb_*, mutable strings</span></span><span class="status">soon</span></li>
+    <li><span class="num">04</span><span>list and tuple
+        <span class="contrast">indexed arrays, value semantics on assignment</span></span><span class="status">soon</span></li>
+    <li><span class="num">05</span><span>dict and set
+        <span class="contrast">associative arrays, isset, ??</span></span><span class="status">soon</span></li>
+    <li><span class="num">06</span><span>Control flow and match
+        <span class="contrast">switch, PHP 8 match</span></span><span class="status">soon</span></li>
+    <li><span class="num">07</span><span>Slicing, unpacking, comprehensions
+        <span class="contrast">array_map, array_filter, list()</span></span><span class="status">soon</span></li>
+    <li><span class="num">08</span><span>Functions, closures, scope
+        <span class="contrast">use ($x), global, static variables</span></span><span class="status">soon</span></li>
+    <li><span class="num">09</span><span>Modules and packages
+        <span class="contrast">namespaces, PSR-4 autoload</span></span><span class="status">soon</span></li>
+    <li><span class="num">10</span><span>Exceptions and with
+        <span class="contrast">warnings, false returns, finally</span></span><span class="status">soon</span></li>
+    <li><span class="num">11</span><span>Classes
+        <span class="contrast">visibility, static::, getters and setters</span></span><span class="status">soon</span></li>
+    <li><span class="num">12</span><span>Special methods
+        <span class="contrast">__toString, ArrayAccess, Countable</span></span><span class="status">soon</span></li>
+    <li><span class="num">13</span><span>Dataclasses, enums, type hints, protocols
+        <span class="contrast">DTOs, enums, interfaces</span></span><span class="status">soon</span></li>
+    <li><span class="num">14</span><span>Iterators and generators
+        <span class="contrast">yield, Generator</span></span><span class="status">soon</span></li>
+    <li><span class="num">15</span><span>Decorators
+        <span class="contrast">attributes #[...], middleware</span></span><span class="status">soon</span></li>
+    <li><span class="num">16</span><span>Files, pathlib, json, datetime
+        <span class="contrast">file_get_contents, Carbon</span></span><span class="status">soon</span></li>
+    <li><span class="num">17</span><span>Standard library power tools
+        <span class="contrast">array_* functions, Laravel Collections</span></span><span class="status">soon</span></li>
+    <li><span class="num">18</span><span>pytest, ruff, mypy
+        <span class="contrast">PHPUnit, PHP-CS-Fixer, PHPStan</span></span><span class="status">soon</span></li>
+    <li><span class="num">19</span><span>Concurrency: threads, processes, asyncio
+        <span class="contrast">shared-nothing FPM, fibers, Swoole</span></span><span class="status">soon</span></li>
+    <li><span class="num">20</span><span>Web: Django and FastAPI
+        <span class="contrast">Laravel, Symfony, request lifecycle</span></span><span class="status">soon</span></li>
+    <li><span class="num">21</span><span>ORM: Django ORM and SQLAlchemy
+        <span class="contrast">Eloquent, Doctrine</span></span><span class="status">soon</span></li>
+  </ul>
+</main>
+
+<footer class="site-footer">
+  <div class="inner">By <a href="https://github.com/vadimlvov71">Vadim Podolyan</a>. MIT licensed.
+    Examples target Python 3.12+.</div>
+</footer>
+</body>
+</html>

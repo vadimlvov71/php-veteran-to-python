@@ -17,7 +17,7 @@
 | `$obj?->name` | `getattr(obj, "name", None)` or an explicit check | No nullsafe operator |
 | `$i++` | `i += 1` | No `++` |
 | `&&` `\|\|` `!` | `and` `or` `not` | |
-| `===` | `==` (types must match anyway) | `==` never coerces types: `1 == "1"` is `False` |
+| `===` | `==` | `==` never converts between unrelated types: `1 == "1"` is `False`. Numbers compare by value across numeric types: `1 == 1.0 == True` |
 | `<=>` | no operator | Sorting uses `key=` functions instead of comparators |
 | `intdiv(7, 2)` | `7 // 2` | `-7 // 2 == -4` (floors), but `intdiv(-7, 2) == -3` |
 | `2 ** 10` | `2 ** 10` | `int` is arbitrary precision; there is no `PHP_INT_MAX` |

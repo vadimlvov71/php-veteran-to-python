@@ -1,0 +1,356 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Lesson 2. Types, None, truthiness, comparisons — Python for PHP veterans</title>
+  <meta name="description" content="Why &quot;0&quot; is truthy, why 1 == &quot;1&quot; is False, None vs null, is vs ===: Python types for PHP developers.">
+  <link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+<header class="site-header">
+  <div class="inner">
+    <a class="brand" href="index.html">php-veteran-<span>to-python</span></a>
+    <nav>
+      <a href="index.html">Lessons</a>
+      <a href="https://github.com/vadimlvov71/php-veteran-to-python">GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<main>
+  <div class="kicker">Lesson 02</div>
+  <h1>Types, None, truthiness, comparisons</h1>
+  <p class="lede">PHP is weakly typed: it converts <code>"5"</code> to <code>5</code> whenever it sees fit. Python is
+    dynamically but <strong>strongly</strong> typed: you never declare a type, and a value never changes type on its own.
+    Almost every pitfall in this lesson follows from that one rule.</p>
+
+  <nav class="toc" aria-label="On this page">
+    <strong>On this page</strong>
+    <ol>
+      <li><a href="#types">The types</a></li>
+      <li><a href="#php">In PHP</a> · <a href="#literal">Literal Python</a> · <a href="#idiomatic">Idiomatic Python</a></li>
+      <li><a href="#truthiness">Truthiness</a></li>
+      <li><a href="#equality"><code>==</code>, <code>===</code> and <code>is</code></a></li>
+      <li><a href="#pitfalls">Pitfalls</a></li>
+      <li><a href="#exercise">Exercise</a></li>
+      <li><a href="#deep-dives">Deep dives</a>: why <code>1 == 1.0</code>; the <code>{1, 1.0, True}</code> dict;
+        floor division; <code>None</code> vs <code>False</code>; how <code>False</code> is an int</li>
+      <li><a href="#interview">Interview question</a></li>
+    </ol>
+  </nav>
+
+  <h2 id="types">The types</h2>
+  <table>
+    <thead><tr><th>PHP</th><th>Python</th></tr></thead>
+    <tbody>
+      <tr><td><code>int</code>, <code>float</code>, <code>string</code>, <code>bool</code></td><td><code>int</code>, <code>float</code>, <code>str</code>, <code>bool</code></td></tr>
+      <tr><td><code>null</code></td><td><code>None</code></td></tr>
+      <tr><td><code>gettype($x)</code>, <code>get_debug_type($x)</code></td><td><code>type(x)</code></td></tr>
+      <tr><td><code>is_int($x)</code>, <code>$x instanceof Foo</code></td><td><code>isinstance(x, int)</code>, <code>isinstance(x, Foo)</code></td></tr>
+      <tr><td><code>(int) $x</code>, <code>intval($x)</code></td><td><code>int(x)</code>, which raises <code>ValueError</code> on garbage</td></tr>
+      <tr><td><code>(string) $x</code></td><td><code>str(x)</code></td></tr>
+    </tbody>
+  </table>
+  <p>Python's <code>int</code> has no maximum: there is no <code>PHP_INT_MAX</code> and no silent overflow to float.</p>
+
+  <h2 id="php">In PHP</h2>
+  <figure class="code php"><figcaption>PHP</figcaption><pre><code>$page  = $_GET['page'] ?? '1';
+$limit = $_GET['limit'] ?: 20;     // empty or "0" → 20
+
+if ($page == 1) {                  // "1" == 1 → true
+    showFirstPage();
+}
+if ($user == null) {
+    redirectToLogin();
+}</code></pre></figure>
+
+  <h2 id="literal">Literal Python</h2>
+  <figure class="code py"><figcaption>Python, with a PHP accent</figcaption><pre><code>params = {"page": "1", "limit": "0"}   # query parameters always arrive as strings
+
+page = params.get("page", "1")
+limit = params.get("limit") or 20      # "0" is truthy in Python → limit = "0"
+
+if page == 1:                          # "1" == 1 → False, never runs
+    show_first_page()
+if user == None:                       # works, but wrong style
+    redirect_to_login()</code></pre></figure>
+  <p>It looks the same and behaves differently in two places: <code>page == 1</code> is never true, because the string
+    <code>"1"</code> does not equal the number <code>1</code>; and <code>limit</code> becomes the string
+    <code>"0"</code>, not <code>20</code>, because a non-empty string is truthy, even <code>"0"</code>.</p>
+
+  <h2 id="idiomatic">Idiomatic Python</h2>
+  <figure class="code py"><figcaption>Python</figcaption><pre><code>page = int(params.get("page", "1"))    # convert explicitly, once, at the boundary
+
+raw_limit = params.get("limit")
+limit = int(raw_limit) if raw_limit else 20
+
+if page == 1:
+    show_first_page()
+if user is None:                       # None is compared with `is`
+    redirect_to_login()</code></pre></figure>
+  <div class="callout"><p><strong>Rule:</strong> convert types explicitly and once, where data enters the program
+    (request, file, database). From there on, the code passes around values of the right type.</p></div>
+  <p>Syntax along the way: <code>if cond:</code> plus indentation; <code>elif</code>, not <code>elseif</code>;
+    <code>and</code>, <code>or</code>, <code>not</code> instead of <code>&amp;&amp;</code>, <code>||</code>,
+    <code>!</code>; the conditional expression is <code>a if cond else b</code> (note the order); comparisons chain:
+    <code>1 &lt;= page &lt;= 100</code> instead of <code>$page &gt;= 1 &amp;&amp; $page &lt;= 100</code>.</p>
+
+  <h2 id="truthiness">Truthiness</h2>
+  <table>
+    <thead><tr><th>Value</th><th>PHP</th><th>Python</th></tr></thead>
+    <tbody>
+      <tr><td><code>""</code></td><td>false</td><td>false</td></tr>
+      <tr><td><code>"0"</code></td><td><strong>false</strong></td><td><strong>true</strong></td></tr>
+      <tr><td><code>"0.0"</code>, <code>" "</code></td><td>true</td><td>true</td></tr>
+      <tr><td><code>0</code>, <code>0.0</code></td><td>false</td><td>false</td></tr>
+      <tr><td>empty array / <code>[]</code></td><td>false</td><td>false</td></tr>
+      <tr><td><code>{}</code> (empty dict)</td><td>—</td><td>false</td></tr>
+      <tr><td><code>null</code> / <code>None</code></td><td>false</td><td>false</td></tr>
+    </tbody>
+  </table>
+
+  <h2 id="equality"><code>==</code>, <code>===</code> and <code>is</code></h2>
+  <p>Python has no <code>===</code>.</p>
+  <table>
+    <thead><tr><th></th><th>PHP</th><th>Python</th></tr></thead>
+    <tbody>
+      <tr><td>Equal by value</td><td><code>==</code>, with type juggling</td><td><code>==</code>, no juggling between unrelated types</td></tr>
+      <tr><td>The very same object</td><td><code>===</code> on objects</td><td><code>is</code></td></tr>
+    </tbody>
+  </table>
+  <p>Precisely: <code>==</code> never converts between unrelated types (<code>1 == "1"</code> is <code>False</code>),
+    but numbers compare by value across numeric types (<code>1 == 1.0</code> is <code>True</code>, see the
+    <a href="#int-float">deep dive</a>). Python's <code>is</code> is PHP's <code>===</code> on objects: "the same
+    instance". Use <code>is</code> only with <code>None</code>, <code>True</code> and <code>False</code>. On numbers and
+    strings it sometimes "works" by accident; never write <code>x is 1</code>.</p>
+
+  <h2 id="pitfalls">Pitfalls</h2>
+  <ol class="pitfalls">
+    <li><strong><code>"0"</code> is truthy.</strong> The PHP habit <code>if (!$value)</code> lets <code>"0"</code> through in Python.</li>
+    <li><strong><code>/</code> always returns a float.</strong> <code>6 / 2</code> is <code>3.0</code>; PHP gives
+      <code>int 3</code>. Integer division is <code>//</code>, and it rounds <em>down</em>.</li>
+    <li><strong><code>int("12abc")</code> raises <code>ValueError</code></strong> instead of returning <code>12</code>
+      like <code>(int)"12abc"</code>.</li>
+    <li><strong><code>True == 1</code> and <code>False == 0</code>.</strong> <code>bool</code> is a subclass of
+      <code>int</code>, so <code>True + True == 2</code>.</li>
+    <li><strong><code>0.1 + 0.2 == 0.3</code> is false</strong>, exactly as in PHP: a property of floating point, not of
+      the language. Use <code>decimal.Decimal</code> for money.</li>
+  </ol>
+
+  <h2 id="exercise">Exercise: <code>02-types/task.py</code></h2>
+  <ol>
+    <li><strong>Predict, then verify (10 min).</strong> Next to each line, write what it prints <em>before</em> running
+      it. Then run it and mark where you were wrong.
+      <figure class="code py"><figcaption>Python</figcaption><pre><code>print(bool("0"))
+print(bool(" "))
+print(bool([]))
+print(1 == "1")
+print(1 == 1.0)
+print(True == 1)
+print(6 / 2)
+print(type(6 / 2))
+print(7 // 2)
+print(-7 // 2)
+print(None == False)
+print(0.1 + 0.2 == 0.3)</code></pre></figure></li>
+    <li><strong><code>parse_limit</code> (15 min).</strong> Turn a raw request value into a number: <code>None</code> or
+      an empty string gives the default <code>20</code>; otherwise the integer from the string, clamped to 1..100.
+      Signature: <code>def parse_limit(raw: str | None) -&gt; int:</code> (<code>str | None</code> is PHP's
+      <code>?string</code>). Check it with <code>assert</code>:
+      <figure class="code py"><figcaption>Python</figcaption><pre><code>assert parse_limit(None) == 20
+assert parse_limit("") == 20
+assert parse_limit("50") == 50
+assert parse_limit("0") == 1
+assert parse_limit("500") == 100
+print("parse_limit: ok")</code></pre></figure></li>
+    <li><strong><code>==</code> vs <code>is</code> (5 min).</strong> Run this and explain the result, comparing with PHP
+      <code>==</code> / <code>===</code> on objects:
+      <figure class="code py"><figcaption>Python</figcaption><pre><code>a = [1, 2]
+b = [1, 2]
+c = a
+print(a == b, a is b, a is c)</code></pre></figure></li>
+  </ol>
+  <div class="callout warn"><p><strong>Spoilers below.</strong> The deep dives answer several of the prediction lines.
+    Do the exercise first.</p></div>
+
+  <h2 id="deep-dives">Deep dives</h2>
+  <p>Follow-up questions a learner asked during this lesson, answered in full.</p>
+
+  <section class="deep-dive" id="int-float">
+    <h3>Why are <code>int 1</code> and <code>float 1.0</code> equal?</h3>
+    <p class="q">"You said == does not convert types. So why is 1 == 1.0 True?"</p>
+    <p>Python compares <strong>numbers by their mathematical value</strong>, whatever numeric type they have. The types do
+      differ: <code>type(1) == type(1.0)</code> is <code>False</code>.</p>
+    <ul>
+      <li><strong>Between unrelated types</strong> (string vs number, list vs number) there is no conversion:
+        <code>1 == "1"</code> is <code>False</code>.</li>
+      <li><strong>Within the numeric family</strong> (<code>bool</code>, <code>int</code>, <code>float</code>, also
+        <code>Decimal</code> and <code>Fraction</code>) values are compared: <code>1 == 1.0 == True</code>.</li>
+    </ul>
+    <table>
+      <thead><tr><th></th><th>PHP</th><th>Python</th></tr></thead>
+      <tbody>
+        <tr><td><code>1 == 1.0</code></td><td><code>true</code></td><td><code>True</code></td></tr>
+        <tr><td><code>1 === 1.0</code></td><td><code>false</code></td><td>no equivalent</td></tr>
+        <tr><td><code>1 == "1"</code></td><td><code>true</code></td><td><code>False</code></td></tr>
+      </tbody>
+    </table>
+    <p><strong>Python compares more precisely than PHP.</strong> It does not convert the int to a float first:</p>
+    <figure class="code sh"><figcaption>2**53 + 1 == float(2**53 + 1)</figcaption><pre><code>Python: False   # a float cannot hold 9007199254740993, the values really differ
+PHP:    true    # the int is converted to float first and loses precision</code></pre></figure>
+    <p>If the type matters, check it explicitly: <code>isinstance(x, int)</code> or <code>type(x) is int</code>. Note that
+      <code>isinstance(True, int)</code> is also <code>True</code>.</p>
+  </section>
+
+  <section class="deep-dive" id="dict-keys">
+    <h3>Why is <code>{1: 'a', 1.0: 'b', True: 'c'}</code> just <code>{1: 'c'}</code>?</h3>
+    <p class="q">"How do I check it? And does True get converted to 1, silently erasing the other keys?"</p>
+    <p>Check it in the REPL (<code>uv run python</code>):</p>
+    <figure class="code py"><figcaption>Python REPL</figcaption><pre><code>&gt;&gt;&gt; d = {1: 'a', 1.0: 'b', True: 'c'}
+&gt;&gt;&gt; d
+{1: 'c'}
+&gt;&gt;&gt; len(d)
+1
+&gt;&gt;&gt; hash(1), hash(1.0), hash(True)
+(1, 1, 1)</code></pre></figure>
+    <p>A dict finds a key in two steps: by hash, then by <code>==</code>. <code>1</code>, <code>1.0</code> and
+      <code>True</code> have the same hash and are equal, so for a dict they are <strong>one key</strong>. Nothing is
+      converted and nothing is erased; each pair is an ordinary assignment:</p>
+    <figure class="code py"><figcaption>Python</figcaption><pre><code>d = {}
+d[1] = 'a'      # new key
+d[1.0] = 'b'    # same key: the value is replaced, the key object stays 1
+d[True] = 'c'   # same key again</code></pre></figure>
+    <p>That is why the first key (<code>1</code>) and the last value (<code>'c'</code>) survive. No error is raised,
+      because updating an existing key is normal, like <code>$arr['x'] = 2</code> after <code>$arr['x'] = 1</code>.
+      PHP has a cousin of this: keys <code>"1"</code> and <code>1</code> collide, because PHP casts numeric-string keys
+      to int.</p>
+    <p><strong>How to catch it:</strong> Python stays silent, but ruff does not:</p>
+    <figure class="code sh"><figcaption>uv run ruff check</figcaption><pre><code>F601 Dictionary key literal `1.0` repeated (`1.0` hashes to the same value as `1`)
+F601 Dictionary key literal `True` repeated (`True` hashes to the same value as `1`)</code></pre></figure>
+    <p>ruff only sees literal keys written in code. When keys come from data (<code>d[row_id] = ...</code> in a loop),
+      collisions merge silently. Protect yourself with an <code>if key in d:</code> check, or by normalising key types
+      (all <code>int</code> or all <code>str</code>) where data enters the program.</p>
+  </section>
+
+  <section class="deep-dive" id="floor-division">
+    <h3>What does <code>7 // 2</code> do?</h3>
+    <p><code>//</code> is <strong>floor division</strong>: divide, then round <em>down</em> to the nearest integer.
+      <code>7 / 2 = 3.5</code>, rounded down is <code>3</code>, type <code>int</code>.</p>
+    <table>
+      <thead><tr><th>Expression</th><th>Result</th><th>Meaning</th></tr></thead>
+      <tbody>
+        <tr><td><code>7 / 2</code></td><td><code>3.5</code></td><td>true division, always a <code>float</code></td></tr>
+        <tr><td><code>6 / 2</code></td><td><code>3.0</code></td><td>still a <code>float</code>, even when it divides evenly</td></tr>
+        <tr><td><code>7 // 2</code></td><td><code>3</code></td><td>floor division, an <code>int</code></td></tr>
+        <tr><td><code>7 % 2</code></td><td><code>1</code></td><td>remainder</td></tr>
+      </tbody>
+    </table>
+    <p>In PHP <code>//</code> starts a comment; integer division is <code>intdiv(7, 2)</code>, <code>(int) (7 / 2)</code>
+      or <code>floor(7 / 2)</code> (which returns a float).</p>
+    <p><strong>"Down" is not "drop the fraction".</strong> For negative numbers they differ:</p>
+    <figure class="code sh"><figcaption>-7 / 2 = -3.5</figcaption><pre><code>Python  -7 // 2       → -4   floor: down to the smaller integer
+PHP     intdiv(-7, 2) → -3   truncation: the fractional part is dropped</code></pre></figure>
+    <p>On the number line, "down" means left: the nearest smaller integer to <code>-3.5</code> is <code>-4</code>.
+      Python keeps <code>%</code> consistent with <code>//</code> so that <code>a == (a // b) * b + a % b</code> always
+      holds: <code>-7 % 2</code> is <code>1</code> (PHP gives <code>-1</code>), and <code>divmod(-7, 2)</code> returns both,
+      <code>(-4, 1)</code>.</p>
+    <figure class="code py"><figcaption>Where it is useful</figcaption><pre><code>total_items = 95
+per_page = 20
+pages = (total_items + per_page - 1) // per_page   # 5 pages, an int, no ceil()</code></pre></figure>
+    <p>With floats, <code>//</code> returns a float: <code>7.0 // 2</code> is <code>3.0</code>.</p>
+  </section>
+
+  <section class="deep-dive" id="none-false">
+    <h3>Why is <code>None == False</code> false?</h3>
+    <p>Two different ideas are getting mixed up: truthiness and equality.</p>
+    <table>
+      <thead><tr><th>Question</th><th>How to ask</th><th><code>None</code></th></tr></thead>
+      <tbody>
+        <tr><td>Does it act as false in an <code>if</code>?</td><td><code>bool(None)</code></td><td><code>False</code>: falsy</td></tr>
+        <tr><td>Is it equal to <code>False</code>?</td><td><code>None == False</code></td><td><code>False</code>: not equal</td></tr>
+      </tbody>
+    </table>
+    <p><code>None</code> is a separate object of its own type (<code>NoneType</code>), and it equals <strong>only
+      itself</strong>. <code>False</code> is a <code>bool</code>, which is the integer <code>0</code>. Different types and
+      different meanings: <code>None</code> means "no value", <code>False</code> means "there is a value, and it is false".</p>
+    <figure class="code py"><figcaption>Python REPL</figcaption><pre><code>&gt;&gt;&gt; bool(None)
+False
+&gt;&gt;&gt; None == False
+False
+&gt;&gt;&gt; None == 0
+False
+&gt;&gt;&gt; False == 0
+True        # bool is an int</code></pre></figure>
+    <p>In PHP, <code>null == false</code> is <code>true</code>, because loose comparison converts both to bool.</p>
+    <p>This is the reason behind "test for <code>None</code> with <code>is None</code>, not with <code>not x</code>":</p>
+    <div class="compare">
+      <figure class="code py"><figcaption>wrong</figcaption><pre><code>def show_count(count: int | None) -&gt; str:
+    if not count:      # 0 also lands here
+        return "unknown"
+    return str(count)
+
+show_count(0)          # "unknown"</code></pre></figure>
+      <figure class="code py"><figcaption>right</figcaption><pre><code>def show_count(count: int | None) -&gt; str:
+    if count is None:  # only "no value"
+        return "unknown"
+    return str(count)
+
+show_count(0)          # "0"</code></pre></figure>
+    </div>
+    <p>The same trap as <code>if (!$count)</code> vs <code>if ($count === null)</code> in PHP.</p>
+  </section>
+
+  <section class="deep-dive" id="bool-int">
+    <h3>How can <code>False</code> be both a <code>bool</code> and an <code>int</code>?</h3>
+    <p>Through inheritance, exactly like PHP classes:</p>
+    <div class="compare">
+      <figure class="code php"><figcaption>PHP</figcaption><pre><code>class User {}
+class Admin extends User {}
+
+$a = new Admin();
+var_dump($a instanceof Admin); // true
+var_dump($a instanceof User);  // true</code></pre></figure>
+      <figure class="code py"><figcaption>Python</figcaption><pre><code>class bool(int): ...  # roughly, inside Python
+
+isinstance(False, bool)  # True
+isinstance(False, int)   # True
+int(False), int(True)    # (0, 1)
+True + True              # 2</code></pre></figure>
+    </div>
+    <p>An <code>Admin</code> is also a <code>User</code>; <code>False</code> is also an <code>int</code>. It is the integer
+      <code>0</code> with its own class, which mostly changes how it is printed (<code>False</code> instead of
+      <code>0</code>). Arithmetic and comparisons are inherited from <code>int</code>. <code>type(False).__mro__</code>
+      shows the chain: <code>bool → int → object</code>.</p>
+    <p><strong>Why:</strong> before Python 2.3 (2003) there was no <code>bool</code>; code used <code>1</code> and
+      <code>0</code>. <code>True</code> and <code>False</code> were added as an <code>int</code> subclass so old code that
+      added or compared them with numbers kept working.</p>
+    <figure class="code py"><figcaption>Where it is useful</figcaption><pre><code>ages = [15, 22, 17, 30]
+adults = sum(age &gt;= 18 for age in ages)   # True + False + False + True = 2</code></pre></figure>
+  </section>
+
+  <h2 id="interview">Interview question</h2>
+  <div class="callout">
+    <p><strong>Q: What is the difference between <code>is</code> and <code>==</code>? When do you use <code>is</code>?</strong></p>
+    <p><strong>A strong answer:</strong> "<code>==</code> compares values and can be customised by a class through
+      <code>__eq__</code>. <code>is</code> compares identity: whether both names point to the same object in memory, and it
+      cannot be overridden. I use <code>is</code> for singletons: <code>None</code>, and occasionally
+      <code>True</code>/<code>False</code> or sentinel objects. Using <code>is</code> on numbers or strings is a bug: it
+      may appear to work because of interning and the small-integer cache, but that is an implementation detail."</p>
+    <p><strong>Likely follow-up:</strong> "Which values are falsy in Python?" (<code>None</code>, <code>False</code>,
+      zero of any numeric type, empty sequences and collections, and objects whose <code>__bool__</code> or
+      <code>__len__</code> says so. A PHP developer earns a point by mentioning that <code>"0"</code> is truthy.)</p>
+  </div>
+
+  <nav class="pager">
+    <a href="lesson-01-setup.html">← Lesson 1: Setup</a>
+    <a href="index.html">All lessons →</a>
+  </nav>
+</main>
+
+<footer class="site-footer">
+  <div class="inner">By <a href="https://github.com/vadimlvov71">Vadim Podolyan</a>. MIT licensed.
+    Examples target Python 3.12+.</div>
+</footer>
+</body>
+</html>

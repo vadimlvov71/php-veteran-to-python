@@ -1,0 +1,366 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Lesson 1. Setup: uv, the REPL, pyproject.toml — Python for PHP veterans</title>
+  <meta name="description" content="Composer to uv, vendor/ to .venv, php -a to the Python REPL: setting up Python as a PHP developer.">
+  <link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+<header class="site-header">
+  <div class="inner">
+    <a class="brand" href="index.html">php-veteran-<span>to-python</span></a>
+    <nav>
+      <a href="index.html">Lessons</a>
+      <a href="https://github.com/vadimlvov71/php-veteran-to-python">GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<main>
+  <div class="kicker">Lesson 01</div>
+  <h1>Setup: uv, the REPL, pyproject.toml</h1>
+  <p class="lede">What replaces Composer, <code>vendor/</code> and <code>php -a</code>, and why Python needs one
+    extra concept PHP never had: the virtual environment.</p>
+
+  <nav class="toc" aria-label="On this page">
+    <strong>On this page</strong>
+    <ol>
+      <li><a href="#php">In PHP</a></li>
+      <li><a href="#literal">Literal Python: pip and venv</a></li>
+      <li><a href="#idiomatic">Idiomatic Python: uv</a></li>
+      <li><a href="#repl">The REPL instead of php -a</a></li>
+      <li><a href="#pitfalls">Pitfalls</a></li>
+      <li><a href="#deep-dives">Deep dives</a>: why uv and not pip; is a venv a container; the <code>src/</code> layout;
+        what <code>uv run</code> does; two Pythons; ruff check vs format; what to commit</li>
+      <li><a href="#exercise">Exercise</a></li>
+      <li><a href="#interview">Interview question</a></li>
+    </ol>
+  </nav>
+
+  <h2 id="php">In PHP</h2>
+  <p>This is how you start a project without thinking:</p>
+  <figure class="code sh"><figcaption>PHP</figcaption><pre><code>composer init
+composer require guzzlehttp/guzzle
+composer require --dev phpunit/phpunit
+php script.php
+php -a                      # interactive shell</code></pre></figure>
+  <p>You get <code>composer.json</code>, <code>composer.lock</code> and <code>vendor/</code>. The PHP version is one
+    per machine, or per container.</p>
+
+  <h2 id="literal">Literal Python: pip and venv</h2>
+  <figure class="code sh"><figcaption>Python, the old way</figcaption><pre><code>python3 -m venv .venv               # create the "vendor/" folder
+source .venv/bin/activate           # switch this terminal to it
+pip install httpx                   # ≈ composer require
+pip install pytest                  # no separate "dev" section
+pip freeze &gt; requirements.txt       # a poor man's composer.lock
+python script.py</code></pre></figure>
+  <p>There is a step PHP never had: the environment must be <strong>activated</strong>. Forget it, and
+    <code>pip</code> installs packages somewhere else while <code>python</code> runs a different interpreter. And you
+    cannot choose the Python version: you get whatever the operating system ships.</p>
+
+  <h2 id="idiomatic">Idiomatic Python: uv</h2>
+  <figure class="code sh"><figcaption>Python, with uv</figcaption><pre><code>uv init --python 3.13               # pyproject.toml, .python-version, starter code
+uv add httpx                        # ≈ composer require
+uv add --dev pytest ruff            # ≈ composer require --dev
+uv run main.py                      # ≈ php script.php, always in the project's environment
+uv run python                       # ≈ php -a</code></pre></figure>
+  <p>No activation: <code>uv run</code> finds the project's <code>.venv</code>, creates or syncs it if needed, and runs
+    the command inside it. The manifest:</p>
+  <figure class="code py"><figcaption>pyproject.toml</figcaption><pre><code>[project]
+name = "python-learn"
+version = "0.1.0"
+requires-python = "&gt;=3.13"          # ≈ "require": {"php": "&gt;=8.3"}
+dependencies = [
+    "httpx&gt;=0.28.1",                # ≈ "require"
+]
+
+[dependency-groups]
+dev = [
+    "ruff&gt;=0.8",                    # ≈ "require-dev"
+]</code></pre></figure>
+
+  <table>
+    <thead><tr><th>Composer</th><th>uv</th></tr></thead>
+    <tbody>
+      <tr><td><code>composer.json</code></td><td><code>pyproject.toml</code></td></tr>
+      <tr><td><code>composer.lock</code></td><td><code>uv.lock</code></td></tr>
+      <tr><td><code>vendor/</code></td><td><code>.venv/</code></td></tr>
+      <tr><td><code>"php": "&gt;=8.3"</code></td><td><code>requires-python</code> + <code>.python-version</code></td></tr>
+      <tr><td><code>composer install</code></td><td><code>uv sync</code></td></tr>
+      <tr><td><code>vendor/bin/phpunit</code></td><td><code>uv run pytest</code></td></tr>
+      <tr><td><code>"bin"</code> in composer.json</td><td><code>[project.scripts]</code></td></tr>
+    </tbody>
+  </table>
+
+  <h2 id="repl">The REPL instead of php -a</h2>
+  <p>In PHP almost nobody uses <code>php -a</code>. In Python the REPL is a daily tool: you try every small thing
+    there before you write it into a file.</p>
+  <figure class="code py"><figcaption>Python REPL</figcaption><pre><code>&gt;&gt;&gt; "a,b".split(",")
+['a', 'b']
+&gt;&gt;&gt; _                       # the last result
+['a', 'b']
+&gt;&gt;&gt; dir("")                 # every method of str
+&gt;&gt;&gt; help(str.split)         # documentation right here, q to quit
+&gt;&gt;&gt; exit</code></pre></figure>
+  <p>The REPL prints the value of the last expression by itself, so you do not need <code>print</code> there.
+    Since 3.13 it has colours, multi-line editing, and <code>exit</code> / <code>help</code> work without parentheses.</p>
+
+  <h2 id="pitfalls">Pitfalls</h2>
+  <ol class="pitfalls">
+    <li><strong>Which Python ran?</strong> <code>python3</code> is the system one, <code>uv run python</code> is the
+      project's. Code that works through <code>uv run</code> can fail through <code>python3</code>. When in doubt,
+      print <code>sys.executable</code>.</li>
+    <li><strong>Version constraints are not Composer's.</strong> There is no <code>^1.2</code>. <code>&gt;=1.2</code>
+      means "at least", <code>~=1.2</code> means "compatible release" (close to Composer's <code>^1.2</code>),
+      <code>==1.2.3</code> is exact. <code>uv add</code> writes <code>&gt;=</code>; exact versions live in
+      <code>uv.lock</code>.</li>
+    <li><strong>What to commit:</strong> <code>pyproject.toml</code>, <code>uv.lock</code>,
+      <code>.python-version</code>. Not <code>.venv/</code>, exactly like <code>vendor/</code>.</li>
+    <li><strong>Your file name can shadow a package.</strong> Name your script <code>httpx.py</code> or
+      <code>json.py</code> and <code>import httpx</code> loads your file instead of the library. PSR-4 never let that
+      happen in PHP.</li>
+    <li><strong>Never <code>sudo pip install</code>.</strong> The system Python belongs to the operating system;
+      apt and system tools depend on it. Install into the project, or use <code>uv tool install</code> for global
+      command-line tools.</li>
+  </ol>
+
+  <h2 id="deep-dives">Deep dives</h2>
+  <p>Follow-up questions a learner asked during this lesson, answered in full.</p>
+
+  <section class="deep-dive" id="why-uv">
+    <h3>Why uv and not pip?</h3>
+    <p class="q">"Every tutorial says pip install. Why are we using something else?"</p>
+    <p>Think of <code>pip</code> as Composer with only <code>composer require</code>: no <code>composer.json</code>, no
+      lock file, no <code>vendor/</code>. <code>pip</code> does one thing: it installs a package into the current
+      Python. Everything else historically needed separate tools:</p>
+    <table>
+      <thead><tr><th>Task</th><th>The classic toolset</th><th>uv</th></tr></thead>
+      <tbody>
+        <tr><td>Install a package</td><td><code>pip</code></td><td><code>uv add</code></td></tr>
+        <tr><td>Isolate project dependencies</td><td><code>venv</code>, activated by hand</td><td>creates <code>.venv</code> itself</td></tr>
+        <tr><td>Lock file</td><td><code>pip-tools</code> or Poetry</td><td><code>uv.lock</code></td></tr>
+        <tr><td>Install a Python version</td><td><code>pyenv</code></td><td><code>uv python install</code></td></tr>
+        <tr><td>Global CLI tools</td><td><code>pipx</code></td><td><code>uv tool install</code></td></tr>
+      </tbody>
+    </table>
+    <ol>
+      <li><strong>Isolation by default.</strong> A bare <code>pip install</code> targets the system Python. Recent
+        Linux distributions forbid that outright (PEP 668, <code>externally-managed-environment</code>); older ones let
+        you break system tools. uv does not allow the mistake.</li>
+      <li><strong>Reproducibility.</strong> <code>uv.lock</code> pins exact versions, like <code>composer.lock</code>.
+        With pip you maintain <code>requirements.txt</code> yourself.</li>
+      <li><strong>Its own Python.</strong> uv installs any Python version next to the system one in seconds, without
+        touching it.</li>
+      <li><strong>Speed.</strong> uv is written in Rust and is 10-100 times faster than pip, with a shared package cache.</li>
+    </ol>
+    <p>You still need to read pip: it is everywhere in old projects, Dockerfiles and package READMEs. Translation:
+      <code>pip install x</code> in a project becomes <code>uv add x</code>. For one-off cases there is
+      <code>uv pip install x</code>, a pip-compatible mode. Since 2024 uv has become the de facto standard for new
+      projects, much as Composer replaced PEAR.</p>
+  </section>
+
+  <section class="deep-dive" id="venv-vs-docker">
+    <h3>So a virtual environment is not a Docker container?</h3>
+    <p class="q">"Does uv create a container for the project?"</p>
+    <p>No. <code>.venv</code> is just a folder inside the project, closest to <code>vendor/</code>:</p>
+    <figure class="code sh"><figcaption>.venv</figcaption><pre><code>.venv/
+├── bin/python        → a link to the interpreter (e.g. the 3.13 that uv downloaded)
+├── bin/pytest, ...   → command-line tools of installed packages (like vendor/bin)
+└── lib/python3.13/site-packages/   → the packages themselves (like vendor/)</code></pre></figure>
+    <table>
+      <thead><tr><th></th><th>.venv</th><th>Docker container</th></tr></thead>
+      <tbody>
+        <tr><td>Isolates</td><td>Python packages only</td><td>everything: OS, files, network, processes</td></tr>
+        <tr><td>Memory</td><td>none, it is just files</td><td>its own memory per container</td></tr>
+        <tr><td>Start-up</td><td>instant</td><td>seconds, needs the Docker daemon</td></tr>
+        <tr><td>System libraries (libpq, ImageMagick)</td><td>taken from your OS</td><td>inside the image</td></tr>
+      </tbody>
+    </table>
+    <p><strong>Why PHP pushed you to Docker and Python does not.</strong> In PHP the language version and its
+      extensions (<code>pdo_mysql</code>, <code>gd</code>, <code>redis</code>) are global: one <code>php</code>, one
+      <code>php.ini</code> per system. Two projects on PHP 7.4 and 8.3 need Docker or several PHP-FPM pools. In Python
+      both the interpreter version and the packages, including ones with compiled C code, live per project. Docker is
+      optional for development.</p>
+    <p><strong>Where Docker is still used:</strong> services (PostgreSQL, Redis, RabbitMQ), deployment (the app is
+      packaged into an image, with uv installing from <code>uv.lock</code> inside the Dockerfile), and unusual system
+      libraries. A typical setup: code and Python run locally through uv, the database runs in Docker.</p>
+  </section>
+
+  <section class="deep-dive" id="src-layout">
+    <h3>uv init created <code>src/</code> instead of <code>main.py</code></h3>
+    <p class="q">"There is no main.py, but there is src/python_learn/__init__.py with a main() function."</p>
+    <p>Nothing is broken. Depending on its version and flags, <code>uv init</code> creates either a simple
+      <strong>application</strong> (<code>main.py</code> at the root, <code>uv init --app</code>) or a
+      <strong>package</strong> (<code>uv init --package</code>). A package looks like this:</p>
+    <figure class="code sh"><figcaption>package layout</figcaption><pre><code>python-learn/
+├── pyproject.toml
+└── src/python_learn/__init__.py     ← the package code</code></pre></figure>
+    <table>
+      <thead><tr><th>Here</th><th>PHP equivalent</th></tr></thead>
+      <tbody>
+        <tr><td><code>src/python_learn/</code></td><td><code>src/</code> with the PSR-4 namespace <code>PythonLearn\</code></td></tr>
+        <tr><td><code>__init__.py</code></td><td>marks a folder as a package; its code runs on <code>import python_learn</code></td></tr>
+        <tr><td><code>[project.scripts] python-learn = "python_learn:main"</code></td><td><code>"bin"</code> in composer.json: the command <code>python-learn</code> calls <code>main</code></td></tr>
+        <tr><td><code>[build-system]</code></td><td>no equivalent; used to build the package for PyPI</td></tr>
+      </tbody>
+    </table>
+    <p>Note the project name uses a hyphen (<code>python-learn</code>) and the package an underscore
+      (<code>python_learn</code>). A module name cannot contain a hyphen: <code>import python-learn</code> would read as
+      a subtraction.</p>
+    <p>Practice scripts (<code>01-setup/</code>, <code>02-types/</code>) go at the project root, next to
+      <code>src/</code>, not inside it, the way you would keep <code>scripts/</code> next to <code>src/</code> in PHP.
+      There is also a technical reason: everything inside <code>src/python_learn/</code> becomes a module, and module
+      names cannot start with a digit.</p>
+  </section>
+
+  <section class="deep-dive" id="uv-run">
+    <h3>What exactly does <code>uv run python-learn</code> do?</h3>
+    <p class="q">"It printed Hello from python-learn! Can you explain every step?"</p>
+    <ol>
+      <li><strong>Find the project.</strong> uv walks up from the current folder until it finds
+        <code>pyproject.toml</code>, the way Composer looks for <code>composer.json</code>.</li>
+      <li><strong>Pick the Python.</strong> It reads <code>.python-version</code> (<code>3.13</code>). The interpreter
+        lives in <code>~/.local/share/uv/python/</code>; <code>.venv/bin/python</code> is only a link to it.</li>
+      <li><strong>Sync <code>.venv</code> with <code>uv.lock</code>.</strong> Anything missing is installed: an
+        automatic <code>composer install</code> before every run, taking milliseconds when nothing changed. Your own
+        package is installed in <em>editable</em> mode: a file <code>site-packages/python_learn.pth</code> contains one
+        line, the path to <code>src/</code>, which tells Python to look for modules there. Edits in <code>src/</code>
+        are visible immediately. This is the role of PSR-4 autoload set up by <code>composer dump-autoload</code>.</li>
+      <li><strong>Find the command.</strong> From <code>[project.scripts]</code>, uv generated
+        <code>.venv/bin/python-learn</code>, like <code>vendor/bin/phpunit</code>.</li>
+      <li><strong>Run your code.</strong></li>
+    </ol>
+    <p>The generated launcher, line by line:</p>
+    <figure class="code py"><figcaption>.venv/bin/python-learn</figcaption><pre><code>#!/home/you/python-learn/.venv/bin/python
+# -*- coding: utf-8 -*-
+import sys
+from python_learn import main
+if __name__ == "__main__":
+    if sys.argv[0].endswith("-script.pyw"):
+        sys.argv[0] = sys.argv[0][:-11]
+    elif sys.argv[0].endswith(".exe"):
+        sys.argv[0] = sys.argv[0][:-4]
+    sys.exit(main())</code></pre></figure>
+    <ul>
+      <li><code>#!...</code>: the shebang, like <code>#!/usr/bin/env php</code>. It points at the project's Python,
+        so packages come from <code>.venv</code>.</li>
+      <li><code># -*- coding: utf-8 -*-</code>: a Python 2 leftover; UTF-8 is the default in Python 3.</li>
+      <li><code>import sys</code>: access to the interpreter, command-line arguments, exit codes.</li>
+      <li><code>from python_learn import main</code>: like <code>use function PythonLearn\main;</code>, with one
+        difference: Python <em>executes</em> <code>__init__.py</code> right now. It is not lazy autoloading.</li>
+      <li><code>if __name__ == "__main__":</code>: "if this file was run directly, not imported" (lesson 9).</li>
+      <li>The <code>if / elif</code> block is Windows housekeeping that strips <code>.exe</code>. Note:
+        <code>sys.argv</code> is <code>$argv</code>, <code>elif</code> is <code>elseif</code>, and <code>[:-4]</code> is a
+        slice, "all but the last 4 characters", like <code>substr($s, 0, -4)</code>.</li>
+      <li><code>sys.exit(main())</code>: calls your function and uses its result as the exit code.
+        <code>main()</code> returns <code>None</code>, and <code>sys.exit(None)</code> means exit code 0.</li>
+    </ul>
+    <figure class="code py"><figcaption>src/python_learn/__init__.py</figcaption><pre><code>def main() -&gt; None:
+    print("Hello from python-learn!")</code></pre></figure>
+    <p><code>def</code> is <code>function</code>; <code>-&gt; None</code> is like <code>: void</code>, but Python does
+      not enforce it at runtime; a colon and 4-space indentation replace <code>{ }</code>; <code>print</code> is
+      <code>echo</code> as a function, and it adds the newline itself.</p>
+  </section>
+
+  <section class="deep-dive" id="two-pythons">
+    <h3>Why does <code>python3 task.py</code> fail when <code>uv run task.py</code> works?</h3>
+    <p class="q">"Is it one Python, with the project's dependencies in one case and without them in the other?"</p>
+    <p>Close, but it is <strong>two different interpreters</strong>, each with its own packages:</p>
+    <table>
+      <thead><tr><th></th><th><code>uv run task.py</code></th><th><code>python3 task.py</code></th></tr></thead>
+      <tbody>
+        <tr><td>Interpreter</td><td>Python 3.13 downloaded by uv</td><td>the OS Python, e.g. 3.10 at <code>/usr/bin/python3</code></td></tr>
+        <tr><td>Packages from</td><td>the project's <code>.venv</code>: httpx is there</td><td>system packages: no httpx</td></tr>
+        <tr><td>Result</td><td>works</td><td><code>ModuleNotFoundError: No module named 'httpx'</code></td></tr>
+      </tbody>
+    </table>
+    <p>Two causes at once: a different version (code using 3.12+ syntax would fail on 3.10 even without packages), and
+      different packages (<code>python3</code> knows nothing about <code>.venv</code>). The model "one main Python plus
+      project packages" does exist: <code>python3 -m venv</code> creates exactly that. uv goes further and installs a
+      separate Python of the version you asked for. The PHP analogy: <code>php7.4</code> and <code>php8.3</code>
+      installed side by side, each with its own <code>php.ini</code> and extensions.</p>
+  </section>
+
+  <section class="deep-dive" id="ruff">
+    <h3>ruff check vs ruff format, and the I001 error</h3>
+    <p class="q">"ruff check says: I001 Import block is un-sorted or un-formatted."</p>
+    <p>PEP 8, Python's PSR-12, groups imports and separates the groups with a blank line:</p>
+    <ol>
+      <li>the standard library (<code>sys</code>, <code>os</code>, <code>json</code>);</li>
+      <li>third-party packages (<code>httpx</code>, <code>django</code>);</li>
+      <li>your own code (<code>python_learn</code>).</li>
+    </ol>
+    <div class="compare">
+      <figure class="code py"><figcaption>I001</figcaption><pre><code>import sys
+import httpx</code></pre></figure>
+      <figure class="code py"><figcaption>fixed</figcaption><pre><code>import sys
+
+import httpx</code></pre></figure>
+    </div>
+    <p>The <code>[*]</code> mark means ruff can fix it itself: <code>uv run ruff check --fix</code>. PHP-CS-Fixer's
+      <code>ordered_imports</code> does the same for <code>use</code> statements.</p>
+    <p>ruff has two jobs, like two PHP tools:</p>
+    <table>
+      <thead><tr><th>Command</th><th>Job</th><th>PHP equivalent</th></tr></thead>
+      <tbody>
+        <tr><td><code>ruff check</code></td><td>finds bugs and rule violations</td><td>PHP_CodeSniffer, a light PHPStan</td></tr>
+        <tr><td><code>ruff format</code></td><td>rewrites layout to the standard (trailing spaces, final newline, quotes)</td><td><code>php-cs-fixer fix</code></td></tr>
+      </tbody>
+    </table>
+    <p><code>ruff format</code> printing "1 file left unchanged" is good news: the file is already formatted.</p>
+  </section>
+
+  <section class="deep-dive" id="commit">
+    <h3>What to commit</h3>
+    <p>Commit <code>pyproject.toml</code>, <code>uv.lock</code>, <code>.python-version</code>, <code>src/</code> and your
+      scripts. Do not commit <code>.venv/</code> (already in the <code>.gitignore</code> that uv creates) or
+      <code>.ruff_cache/</code> (it contains its own <code>.gitignore</code> with <code>*</code>). After cloning
+      someone else's uv project, <code>uv sync</code> is your <code>composer install</code>.</p>
+    <div class="callout warn"><p><code>uv init</code> copies your git name and email into the <code>authors</code> field of
+      <code>pyproject.toml</code>. Remove the email before publishing the repository if you do not want it public.</p></div>
+  </section>
+
+  <h2 id="exercise">Exercise</h2>
+  <ol>
+    <li><strong>Install (5 min).</strong> Install uv with the
+      <a href="https://docs.astral.sh/uv/getting-started/installation/">official script</a> (it goes to
+      <code>~/.local/bin</code>, no sudo). Run <code>uv init --python 3.13</code> in your practice folder, then
+      <code>uv add httpx</code> and <code>uv add --dev ruff</code>.</li>
+    <li><strong><code>01-setup/task.py</code> (10 min).</strong> Print the Python version, the full path of the
+      interpreter (module <code>sys</code>; explore it in the REPL with <code>dir(sys)</code>) and the version of
+      <code>httpx</code> (<code>httpx.__version__</code>). Run it with <code>uv run</code> and with
+      <code>python3</code>, and explain the difference in a comment at the end of the file.</li>
+    <li><strong>Quality.</strong> <code>uv run ruff check 01-setup/</code> and <code>uv run ruff format 01-setup/</code>.</li>
+    <li><strong>Questions.</strong> Where does ruff physically live after <code>uv add --dev ruff</code>? Which files
+      would you commit? What is the <code>composer install</code> of a uv project?</li>
+  </ol>
+
+  <h2 id="interview">Interview question</h2>
+  <div class="callout">
+    <p><strong>Q: What is a virtual environment in Python, and why do you need one?</strong></p>
+    <p>A common half-right answer: "it specifies the Python and Django versions per project". Close, but the
+      environment does not <em>specify</em> versions: <code>pyproject.toml</code> and the lock file do. The environment is
+      where they get installed.</p>
+    <p><strong>A strong answer:</strong> "A virtual environment is an isolated folder, usually <code>.venv</code>, with a
+      link to a specific Python interpreter and its own set of installed packages. It keeps dependencies of different
+      projects from conflicting with each other and with the system Python, say Django 4 in one project and Django 5 in
+      another. Exact versions are pinned by a lock file, so the environment is disposable: delete it and recreate it
+      with one command, <code>uv sync</code>."</p>
+    <p><strong>Likely follow-up:</strong> "How is that different from a Docker container?" (A venv isolates only Python
+      packages and costs nothing to run; a container isolates the whole OS userland, filesystem, network and processes.)</p>
+  </div>
+
+  <nav class="pager">
+    <a href="index.html">← All lessons</a>
+    <a href="lesson-02-types.html">Lesson 2: Types, None, truthiness →</a>
+  </nav>
+</main>
+
+<footer class="site-footer">
+  <div class="inner">By <a href="https://github.com/vadimlvov71">Vadim Podolyan</a>. MIT licensed.
+    Examples target Python 3.12+.</div>
+</footer>
+</body>
+</html>
