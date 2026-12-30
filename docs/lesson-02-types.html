@@ -35,7 +35,9 @@
       <li><a href="#pitfalls">Pitfalls</a></li>
       <li><a href="#exercise">Exercise</a></li>
       <li><a href="#deep-dives">Deep dives</a>: why <code>1 == 1.0</code>; the <code>{1, 1.0, True}</code> dict;
-        floor division; <code>None</code> vs <code>False</code>; how <code>False</code> is an int</li>
+        floor division; <code>None</code> vs <code>False</code>; how <code>False</code> is an int;
+        <code>assert</code>; passing tests vs working code; error codes vs exceptions; <code>c = a</code> aliasing;
+        a trailing comma and IDE auto-imports</li>
       <li><a href="#interview">Interview question</a></li>
     </ol>
   </nav>
@@ -163,7 +165,11 @@ assert parse_limit("") == 20
 assert parse_limit("50") == 50
 assert parse_limit("0") == 1
 assert parse_limit("500") == 100
-print("parse_limit: ok")</code></pre></figure></li>
+assert parse_limit("7") == 7
+assert parse_limit("101") == 100
+assert parse_limit("-5") == 1
+print("parse_limit: ok")</code></pre></figure>
+      Then decide what <code>parse_limit("abc")</code> should do, and test it.</li>
     <li><strong><code>==</code> vs <code>is</code> (5 min).</strong> Run this and explain the result, comparing with PHP
       <code>==</code> / <code>===</code> on objects:
       <figure class="code py"><figcaption>Python</figcaption><pre><code>a = [1, 2]
@@ -329,6 +335,148 @@ True + True              # 2</code></pre></figure>
 adults = sum(age &gt;= 18 for age in ages)   # True + False + False + True = 2</code></pre></figure>
   </section>
 
+  <section class="deep-dive" id="assert">
+    <h3>What exactly does <code>assert parse_limit(None) == 20</code> do?</h3>
+    <p>It is a check: "call <code>parse_limit</code> with <code>None</code>; the result must equal <code>20</code>,
+      otherwise stop with an error". Step by step:</p>
+    <ol>
+      <li><code>parse_limit(None)</code> calls the function, like <code>parseLimit(null)</code> in PHP.</li>
+      <li><code>... == 20</code> compares the result with <code>20</code> and gives <code>True</code> or <code>False</code>.</li>
+      <li><code>assert</code> does nothing on <code>True</code>. On <code>False</code> it raises
+        <code>AssertionError</code>, and the traceback shows the file, the line and the failed expression.</li>
+    </ol>
+    <p>A message goes after a comma: <code>assert parse_limit(None) == 20, "None must give the default"</code>.</p>
+    <table>
+      <thead><tr><th></th><th>PHP</th><th>Python</th></tr></thead>
+      <tbody>
+        <tr><td>Syntax</td><td>function <code>assert(...)</code></td><td><strong>statement</strong> <code>assert ...</code>, no parentheses</td></tr>
+        <tr><td>Message</td><td>second argument</td><td>after a comma: <code>assert cond, "msg"</code></td></tr>
+        <tr><td>Disabled by</td><td><code>zend.assertions = -1</code></td><td>running <code>python -O</code></td></tr>
+      </tbody>
+    </table>
+    <div class="callout warn"><p><strong>Trap:</strong> <code>assert (x == 20, "msg")</code> with parentheses
+      <em>always passes</em>. The parentheses build a two-item tuple, and a non-empty tuple is truthy. ruff reports it
+      as F631.</p></div>
+    <p>Use <code>assert</code> in tests (pytest uses plain <code>assert</code>, no <code>$this-&gt;assertSame()</code>)
+      and for internal sanity checks. Never use it to validate input: <code>-O</code> removes every assert.</p>
+    <p>One more PHP difference: a function must be defined <strong>above</strong> the line that calls it at module level.
+      Python runs the file top to bottom, so calling <code>parse_limit</code> before its <code>def</code> gives
+      <code>NameError</code>. PHP hoists functions declared in a file; Python does not.</p>
+  </section>
+
+  <section class="deep-dive" id="implicit-none">
+    <h3>Passing the tests is not the same as working</h3>
+    <p>A first attempt at <code>parse_limit</code> often looks like this: every tested input is handled, and the rule
+      itself is not implemented.</p>
+    <figure class="code py"><figcaption>wrong</figcaption><pre><code>def parse_limit(raw: str | None) -&gt; int:
+    if raw is None or raw == "":
+        return 20
+    if raw == "50":
+        return 50
+    if raw == "0":
+        return 1
+    if raw == "500":
+        return 100
+
+parse_limit("7")   # None</code></pre></figure>
+    <p>Two problems at once:</p>
+    <ul>
+      <li><strong>The tests are enumerated, not satisfied.</strong> Add inputs that cannot be listed by hand:
+        <code>"7"</code> → <code>7</code>, <code>"101"</code> → <code>100</code>, <code>"-5"</code> → <code>1</code>.</li>
+      <li><strong>A function without <code>return</code> returns <code>None</code>.</strong> Execution falls off the end,
+        and Python silently returns <code>None</code>. The <code>-&gt; int</code> annotation is <em>not checked at
+        runtime</em>. PHP with <code>: int</code> would throw a <code>TypeError</code>; Python lets the <code>None</code>
+        travel until it breaks something far away. A type checker (<code>mypy</code>, lesson 18) reports
+        "Missing return statement" here.</li>
+    </ul>
+    <p>The rule fits in a few lines: <code>int(raw)</code> for the conversion and <code>max(1, min(value, 100))</code>
+      for the clamp. And <code>if not raw</code> is safe here, even after the warning about <code>"0"</code>: for a
+      <code>str | None</code> the only falsy values are <code>None</code> and <code>""</code>, exactly the two that
+      should give the default. <code>"0"</code> is truthy and goes on to <code>int()</code>, which is what we want.
+      (<code>int()</code> also ignores surrounding whitespace: <code>int(" 42 ")</code> is <code>42</code>.)</p>
+  </section>
+
+  <section class="deep-dive" id="errors">
+    <h3>Garbage input: return an error code or raise?</h3>
+    <p>What should <code>parse_limit("abc")</code> do? Returning the default <code>20</code> hides the client's typo.
+      A natural next idea for a web developer is to return <code>400</code>:</p>
+    <figure class="code py"><figcaption>wrong</figcaption><pre><code>    try:
+        value = int(raw)
+    except ValueError:
+        print("ValueError: ", raw)
+        return 400</code></pre></figure>
+    <p><code>assert parse_limit("abc") == 400</code> would pass, but the design is wrong:</p>
+    <ul>
+      <li><strong>Mixed layers.</strong> <code>400</code> is an HTTP status; the function returns a row count and knows
+        nothing about HTTP. It may be called from a CLI command or a background job.</li>
+      <li><strong>A magic value.</strong> The signature promises <code>-&gt; int</code>, and <code>400</code> is a valid
+        <code>int</code>. A caller that forgets to check gets 400 rows with a maximum of 100. It is the old PHP problem of
+        <code>strpos()</code> returning <code>false</code>: an error that looks like data.</li>
+      <li><strong><code>print</code> is not error reporting.</strong> It goes to the server log; the caller never sees it.</li>
+    </ul>
+    <p>Do what you would do in PHP 8 with <code>InvalidArgumentException</code>: raise. Here nothing even needs to be
+      written, since <code>int("abc")</code> already raises <code>ValueError</code>. For a clearer message, re-raise:</p>
+    <figure class="code py"><figcaption>Python</figcaption><pre><code>    try:
+        value = int(raw)
+    except ValueError:
+        raise ValueError(f"limit must be an integer, got {raw!r}") from None</code></pre></figure>
+    <p><code>{raw!r}</code> prints the value with quotes (<code>'abc'</code>), like <code>var_export</code>;
+      <code>from None</code> hides the original exception in the traceback. The web layer (controller, view) catches
+      the exception and answers <code>400 Bad Request</code>; only that layer knows about HTTP.</p>
+    <p>A plain <code>assert</code> cannot test this: the exception fires before any comparison. Without pytest:</p>
+    <figure class="code py"><figcaption>Python</figcaption><pre><code>try:
+    parse_limit("abc")
+except ValueError:
+    pass  # expected
+else:
+    raise AssertionError("parse_limit('abc') must raise ValueError")</code></pre></figure>
+    <p>The <code>else</code> of a <code>try</code> runs only when <strong>no</strong> exception was raised; PHP has no
+      equivalent. In pytest the same check is <code>with pytest.raises(ValueError): parse_limit("abc")</code>.
+      And in FastAPI you would not write the function at all: <code>limit: int = Query(20, ge=1, le=100)</code>
+      validates the parameter and answers <code>422</code> with a description on <code>"abc"</code>.</p>
+  </section>
+
+  <section class="deep-dive" id="aliasing">
+    <h3><code>c = a</code>: why does changing one change the other?</h3>
+    <p>In the third exercise, <code>a == b</code> is <code>True</code> (same contents), <code>a is b</code> is
+      <code>False</code> (two different lists), <code>a is c</code> is <code>True</code> (one list, two names).
+      <code>id()</code> shows it, and so does mutation:</p>
+    <figure class="code py"><figcaption>Python</figcaption><pre><code>a = [1, 2]
+c = a           # no copy: a second name for the same list
+c.append(4)
+print(a)        # [1, 2, 4]
+print(id(a) == id(c))  # True</code></pre></figure>
+    <p>This is the trap for a PHP developer, because PHP treats arrays and objects differently:</p>
+    <figure class="code php"><figcaption>PHP</figcaption><pre><code>$a = [1, 2];
+$c = $a;        // arrays are COPIED on assignment
+$c[] = 4;
+print_r($a);    // [1, 2]: unchanged</code></pre></figure>
+    <p>Python lists and dicts behave like PHP <strong>objects</strong>, not like PHP arrays. Hence:</p>
+    <table>
+      <thead><tr><th>Python</th><th>PHP, for objects</th></tr></thead>
+      <tbody>
+        <tr><td><code>a is c</code>: the same object</td><td><code>$a === $c</code></td></tr>
+        <tr><td><code>a == b</code>: equal contents</td><td><code>$a == $b</code></td></tr>
+      </tbody>
+    </table>
+    <p>When you need a copy, make it explicitly: <code>c = a.copy()</code> or <code>c = list(a)</code>. Shallow vs deep
+      copies come in lesson 4.</p>
+  </section>
+
+  <section class="deep-dive" id="small-traps">
+    <h3>Two small traps from the editor</h3>
+    <p><strong>A trailing comma makes a tuple.</strong> <code>x,</code> is a one-element tuple. In
+      <code>print(d),</code> the tuple is thrown away and nothing happens. In an assignment it bites:</p>
+    <figure class="code py"><figcaption>Python</figcaption><pre><code>total = price * qty,   # total is (150,), not 150</code></pre></figure>
+    <p>The error surfaces far from where it was made. In PHP a trailing comma at the end of a statement is a syntax
+      error, so there is no habit of watching for it.</p>
+    <p><strong>IDE auto-import.</strong> Type a name the editor does not know, accept a suggestion, and VS Code may add
+      an import at the top of the file, for example <code>from curses import raw</code> because a parameter is called
+      <code>raw</code>. The parameter shadows it, so nothing breaks, but the file now imports a terminal library for
+      nothing. ruff reports it as F401 (unused import) and F811 (redefinition). Read what the editor adds to your
+      imports.</p>
+  </section>
+
   <h2 id="interview">Interview question</h2>
   <div class="callout">
     <p><strong>Q: What is the difference between <code>is</code> and <code>==</code>? When do you use <code>is</code>?</strong></p>
@@ -340,6 +488,15 @@ adults = sum(age &gt;= 18 for age in ages)   # True + False + False + True = 2</
     <p><strong>Likely follow-up:</strong> "Which values are falsy in Python?" (<code>None</code>, <code>False</code>,
       zero of any numeric type, empty sequences and collections, and objects whose <code>__bool__</code> or
       <code>__len__</code> says so. A PHP developer earns a point by mentioning that <code>"0"</code> is truthy.)</p>
+  </div>
+  <div class="callout">
+    <p><strong>Q: Your <code>parse_limit</code> returns the default on garbage input like <code>"abc"</code>. Is that
+      right for an API?</strong></p>
+    <p><strong>A strong answer:</strong> "No. A default is fine for a <em>missing</em> parameter, not for an
+      <em>invalid</em> one: silently replacing it hides the client's bug. The parsing function raises
+      <code>ValueError</code>; the HTTP layer turns it into <code>400</code> (or a framework does it for me, like
+      FastAPI's <code>422</code>). I would not return a status code from the domain function: that mixes layers and
+      creates a magic value the caller can mistake for data."</p>
   </div>
 
   <nav class="pager">
